@@ -77,12 +77,12 @@ class MessageService:
         message = self._add_url(message)
         return message
 
-    def insert(self, message: Message, file: UploadFile | None = None) -> Message:
+    async def insert(self, message: Message, file: UploadFile | None = None) -> Message:
         """Message file limit: 50MB"""
         message.message_id = uuid4()
 
         if file:
-            file_bytes = file.file.read(MAX_FILE_SIZE + 1)
+            file_bytes = await file.read(MAX_FILE_SIZE + 1)
             if len(file_bytes) > MAX_FILE_SIZE:
                 raise FileSizeLimitException(
                     f"The file exceeds the limit of {MAX_FILE_SIZE}"
@@ -94,7 +94,7 @@ class MessageService:
 
             message.content_type = get_content_type(file.content_type)
             message.file_path = self.file_storage.upload_file(
-                file_bytes=file.file.read(),
+                file_bytes=file_bytes,
                 filename=filename,
                 mime_type=file.content_type,
                 chat_id=message.chat_id,
