@@ -10,6 +10,7 @@ from src.exceptions.storage import (
     FileNotFoundException,
     InvalidUrlException,
     MissingMimeType,
+    FileSizeLimitException,
 )
 from src.models.message import Message
 from src.services.message import MessageService
@@ -19,16 +20,16 @@ router = APIRouter(prefix="/messages", tags=["Messages"])
 
 
 @router.post("/add")
-def add_message(
+async def add_message(
     chat_id: Annotated[UUID, Form()],
     user: Annotated[User, Depends(get_current_user)],
     messages: Annotated[MessageService, Depends(get_message_service)],
     content: Annotated[str | None, Form()] = None,
     file: Annotated[UploadFile | None, Form()] = None,
-) -> dict[str,Any]:
+) -> dict[str, Any]:
     try:
         message = Message(chat_id=chat_id, content=content)
-        message = messages.insert(message=message, file=file)
+        message = await messages.insert(message=message, file=file)
         return {"data": message}
     except MissingMimeType as error:
         raise HTTPException(status_code=415, detail="Missing file type") from error
@@ -37,6 +38,11 @@ def add_message(
         raise HTTPException(
             status_code=500, detail="Internal Server Error"
         ) from error  # TODO: Replace status code and messages anfter creating custom exceptions for message_repository
+    except FileSizeLimitException as error:
+        logger.error("description: %s", error)
+        raise HTTPException(
+            status_code=500, detail="The file exceeds the limit"
+        ) from error
 
 
 @router.get("/all/{chat_id}")
